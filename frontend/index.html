@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portal Meteorológico</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 900px; margin: 20px auto; padding: 0 16px; }
+    h1, h2 { color: #1a202c; }
+    .alert { color: #b91c1c; font-weight: bold; }
+    table { border-collapse: collapse; width: 100%; margin-top: 12px; }
+    table th, table td { border: 1px solid #cbd5e1; padding: 8px; text-align: left; }
+    table th { background: #edf2f7; }
+    .card { background: #f7fafc; border: 1px solid #e2e8f0; padding: 16px; margin-top: 16px; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <h1>Portal Meteorológico</h1>
+  <div class="card">
+    <label for="lat">Latitud:</label>
+    <input type="number" id="lat" value="40.7128" step="0.0001" />
+    <label for="lon">Longitud:</label>
+    <input type="number" id="lon" value="-74.0060" step="0.0001" />
+    <button id="loadButton">Cargar clima</button>
+  </div>
+
+  <div id="current" class="card"></div>
+  <div id="alerts" class="card"></div>
+  <div id="forecast" class="card"></div>
+
+  <script>
+    const baseUrl = "http://localhost:8000/weather";
+
+    document.getElementById("loadButton").addEventListener("click", () => {
+      const lat = document.getElementById("lat").value;
+      const lon = document.getElementById("lon").value;
+      if (!lat || !lon) return;
+      loadCurrent(lat, lon);
+      loadForecast(lat, lon);
+      loadAlerts(lat, lon);
+    });
+
+    async function loadCurrent(lat, lon) {
+      const response = await fetch(`${baseUrl}/current?lat=${lat}&lon=${lon}`);
+      const data = await response.json();
+      document.getElementById("current").innerHTML = `
+        <h2>Tiempo actual</h2>
+        <p>Temperatura: ${data.temperature} °C</p>
+        <p>Viento: ${data.windspeed} km/h</p>
+        <p>Código de tiempo: ${data.weathercode}</p>
+        <p>Hora: ${data.time}</p>
+      `;
+    }
+
+    async function loadForecast(lat, lon) {
+      const response = await fetch(`${baseUrl}/forecast?lat=${lat}&lon=${lon}`);
+      const data = await response.json();
+      const rows = data.forecast
+        .map(item => `
+          <tr>
+            <td>${item.time}</td>
+            <td>${item.temperature ?? "-"} °C</td>
+            <td>${item.windspeed ?? "-"} km/h</td>
+            <td>${item.rain ?? "-"} mm</td>
+            <td>${item.weathercode ?? "-"}</td>
+          </tr>`)
+        .join("");
+
+      document.getElementById("forecast").innerHTML = `
+        <h2>Previsión próxima 24h</h2>
+        <table>
+          <thead>
+            <tr><th>Hora</th><th>Temp</th><th>Viento</th><th>Lluvia</th><th>Código</th></tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      `;
+    }
+
+    async function loadAlerts(lat, lon) {
+      const response = await fetch(`${baseUrl}/alerts?lat=${lat}&lon=${lon}`);
+      const data = await response.json();
+      if (data.alerts.length === 0) {
+        document.getElementById("alerts").innerHTML = `
+          <h2>Alertas</h2>
+          <p>No hay alertas para las próximas 24 horas.</p>
+        `;
+        return;
+      }
+
+      const list = data.alerts.map(alert => `<li>${alert}</li>`).join("");
+      document.getElementById("alerts").innerHTML = `
+        <h2 class="alert">Alertas</h2>
+        <ul class="alert">${list}</ul>
+      `;
+    }
+  </script>
+</body>
+</html>
